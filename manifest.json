@@ -1,0 +1,37 @@
+{
+  "name": "Daily Planner",
+  "short_name": "Planner",
+  "description": "Your personal daily planner with goals, tasks, and reflections",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fdf6f0",
+  "theme_color": "#e8b4bc",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "lifestyle"],
+  "shortcuts": [
+    {
+      "name": "Today",
+      "url": "/?page=daily",
+      "description": "Go to today's plan"
+    },
+    {
+      "name": "Goals",
+      "url": "/?page=goals",
+      "description": "View your goals"
+    }
+  ]
+}

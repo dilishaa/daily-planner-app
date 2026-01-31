@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Planner</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="description" content="A beautiful daily planner for organizing your life">
+    <meta name="theme-color" content="#fdf6f0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Daily Planner">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="manifest" href="manifest.json">
+    
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #fdf6f0;
+            --bg-card: #ffffff;
+            --bg-input: #faf5f0;
+            --text-primary: #4a4a4a;
+            --text-secondary: #6b6b6b;
+            --text-muted: #9a9a9a;
+            --accent-work: #e8b4bc;
+            --accent-work-light: #fdf0f2;
+            --accent-education: #b4c8e8;
+            --accent-education-light: #f0f5fd;
+            --accent-other: #c8e8b4;
+            --accent-other-light: #f2fdf0;
+            --accent-fitness: #b4e8e0;
+            --accent-fitness-light: #f0fdfa;
+            --accent-highlight: #f0d9a0;
+            --accent-highlight-light: #fdf8ed;
+            --accent-learning: #d4b4e8;
+            --accent-learning-light: #f8f0fd;
+            --accent-grateful: #e8c4b4;
+            --accent-grateful-light: #fdf4f0;
+            --accent-abstract: #c4c4e8;
+            --accent-abstract-light: #f0f0fd;
+            --accent-photos: #e8d4e8;
+            --accent-photos-light: #fdf0fd;
+            --border: #e8e0d8;
+            --shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        html, body { width: 100%; overflow-x: hidden; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(ellipse at top left, rgba(232, 180, 188, 0.12) 0%, transparent 50%),
+                radial-gradient(ellipse at bottom right, rgba(180, 200, 232, 0.12) 0%, transparent 50%);
+        }
+
+        /* ===== NAVIGATION ===== */
+        .nav {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            width: 100%;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 60px;
+        }
+
+        .nav-brand {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+
+        .nav-tab {
+            padding: 10px 16px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .nav-tab:hover { background: var(--bg-input); color: var(--text-secondary); }
+        .nav-tab.active { background: var(--bg-input); color: var(--text-primary); }
+
+        /* ===== USER MENU ===== */
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sync-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            padding: 6px 12px;
+            background: var(--bg-input);
+            border-radius: 20px;
+        }
+
+        .sync-status.syncing { color: var(--accent-education); }
+        .sync-status.synced { color: #7cb87c; }
+        .sync-status.offline { color: var(--accent-work); }
+        .sync-status.error { color: #d88; }
+
+        .sync-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .sync-status.syncing .sync-dot {
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .user-menu {
+            position: relative;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-work) 0%, var(--accent-education) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            border: 2px solid var(--bg-card);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s;
+        }
+
+        .user-avatar:hover {
+            transform: scale(1.05);
+        }
+
+        .user-dropdown {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            margin-top: 8px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            min-width: 200px;
+            display: none;
+            z-index: 200;
+            overflow: hidden;
+        }
+
+        .user-dropdown.active {
+            display: block;
+        }
+
+        .user-dropdown-header {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-input);
+        }
+
+        .user-dropdown-email {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            word-break: break-all;
+        }
+
+        .user-dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+        }
+
+        .user-dropdown-item:hover {
+            background: var(--bg-input);
+            color: var(--text-primary);
+        }
+
+        .user-dropdown-item.danger {
+            color: #d88;
+        }
+
+        .user-dropdown-item.danger:hover {
+            background: #fff0f0;
+        }
+
+        /* ===== CONTAINER ===== */
+        .container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 28px 24px; }
+
+        /* ===== PAGE HEADER ===== */
+        .page-header { text-align: center; margin-bottom: 32px; }
+        .page-header h1 { font-family: 'Playfair Display', serif; font-size: 1.8rem; font-weight: 600; color: #5a5a5a; margin-bottom: 6px; }
+        .page-header .subtitle { font-size: 0.75rem; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; }
+
+        /* ===== DATE NAV ===== */
+        .date-nav { display: flex; align-items: center; justify-content: center; gap: 24px; margin-bottom: 28px; }
+        .date-nav button {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            width: 44px; height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 1.2rem;
+            box-shadow: var(--shadow);
+            flex-shrink: 0;
+        }
+        .date-nav button:hover { transform: scale(1.05); }
+        .date-display { text-align: center; }
+        .date-display .main { font-family: 'Playfair Display', serif; font-size: 1.5rem; color: var(--text-primary); }
+        .date-display .label { font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; letter-spacing: 2px; text-transform: uppercase; }
+
+        /* ===== GRID LAYOUTS ===== */
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 18px; width: 100%; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 18px; width: 100%; }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-bottom: 18px; width: 100%; }
+
+        @media (max-width: 1000px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 900px) { .grid-3 { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 600px) {
+            .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+            .nav-tab { padding: 8px 12px; font-size: 0.8rem; }
+            .nav-brand { font-size: 1.1rem; }
+            .nav-tabs { display: none; }
+            .nav-tabs.mobile-open { display: flex; flex-direction: column; position: absolute; top: 60px; left: 0; right: 0; background: var(--bg-card); padding: 16px; border-bottom: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        }
+
+        /* ===== CARDS ===== */
+        .card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .card-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; }
+        .card-title { font-family: 'Playfair Display', serif; font-size: 1.15rem; font-weight: 600; }
+        .card-subtitle { font-size: 0.7rem; color: var(--text-muted); margin-left: auto; }
+
+        /* ===== CATEGORY COLORS ===== */
+        .work { border-top: 3px solid var(--accent-work); }
+        .work .card-icon { background: var(--accent-work-light); }
+        .work .card-title { color: #c4949a; }
+
+        .education { border-top: 3px solid var(--accent-education); }
+        .education .card-icon { background: var(--accent-education-light); }
+        .education .card-title { color: #8aa4c4; }
+
+        .other { border-top: 3px solid var(--accent-other); }
+        .other .card-icon { background: var(--accent-other-light); }
+        .other .card-title { color: #9ac48a; }
+
+        .fitness { border-top: 3px solid var(--accent-fitness); }
+        .fitness .card-icon { background: var(--accent-fitness-light); }
+        .fitness .card-title { color: #70b8a8; }
+
+        .highlights { border-top: 3px solid var(--accent-highlight); }
+        .highlights .card-icon { background: var(--accent-highlight-light); }
+        .highlights .card-title { color: #c4a870; }
+
+        .learnings { border-top: 3px solid var(--accent-learning); }
+        .learnings .card-icon { background: var(--accent-learning-light); }
+        .learnings .card-title { color: #a888c4; }
+
+        .grateful { border-top: 3px solid var(--accent-grateful); }
+        .grateful .card-icon { background: var(--accent-grateful-light); }
+        .grateful .card-title { color: #c4a088; }
+
+        .photos { border-top: 3px solid var(--accent-photos); }
+        .photos .card-icon { background: var(--accent-photos-light); }
+        .photos .card-title { color: #b888b8; }
+
+        .abstract { border-top: 3px solid var(--accent-abstract); }
+        .abstract .card-icon { background: var(--accent-abstract-light); }
+        .abstract .card-title { color: #8888c4; }
+
+        .goals-card { border-top: 3px solid #e8d4b4; }
+        .goals-card .card-icon { background: #fdf8f0; }
+        .goals-card .card-title { color: #c4a888; }
+
+        .buy-card { border-top: 3px solid #b4d4e8; }
+        .buy-card .card-icon { background: #f0f8fd; }
+        .buy-card .card-title { color: #88a8c4; }
+
+        /* ===== INPUTS ===== */
+        .input-group { display: flex; gap: 8px; margin-bottom: 14px; }
+        .input-group input[type="time"] { width: 90px; padding: 10px 6px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); font-family: 'Inter', sans-serif; font-size: 0.9rem; flex-shrink: 0; }
+        .input-group input[type="text"] { flex: 1; min-width: 0; padding: 10px 14px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); font-family: 'Inter', sans-serif; font-size: 0.95rem; }
+        .input-group input::placeholder { color: var(--text-muted); }
+        .input-group input:focus { outline: none; border-color: #ccc; background: #fff; }
+        .add-btn { background: var(--bg-input); border: 1px solid var(--border); color: var(--text-secondary); width: 40px; border-radius: 8px; cursor: pointer; font-size: 1.3rem; transition: all 0.2s ease; flex-shrink: 0; }
+        .add-btn:hover { background: var(--border); }
+
+        /* ===== TASK LIST ===== */
+        .task-list { list-style: none; flex: 1; overflow-y: auto; max-height: 200px; min-height: 80px; }
+        .task-item { display: flex; align-items: center; gap: 10px; padding: 12px; background: var(--bg-input); border-radius: 10px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s ease; }
+        .task-item:hover { background: #f0ebe5; }
+        .task-item.completed { opacity: 0.5; }
+        .task-item.completed .task-text { text-decoration: line-through; color: var(--text-muted); }
+        .task-checkbox { width: 18px; height: 18px; border: 2px solid var(--text-muted); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .task-item.completed .task-checkbox::after { content: '✓'; font-size: 0.6rem; font-weight: bold; }
+        .work .task-checkbox { border-color: var(--accent-work); }
+        .work .task-item.completed .task-checkbox { background: var(--accent-work); color: #fff; }
+        .education .task-checkbox { border-color: var(--accent-education); }
+        .education .task-item.completed .task-checkbox { background: var(--accent-education); color: #fff; }
+        .other .task-checkbox { border-color: var(--accent-other); }
+        .other .task-item.completed .task-checkbox { background: var(--accent-other); color: #fff; }
+        .fitness .task-checkbox { border-color: var(--accent-fitness); }
+        .fitness .task-item.completed .task-checkbox { background: var(--accent-fitness); color: #fff; }
+        .task-time { font-size: 0.75rem; color: var(--text-muted); min-width: 55px; font-weight: 500; }
+        .task-text { flex: 1; font-size: 0.95rem; color: var(--text-secondary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .task-delete { opacity: 0; background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.9rem; flex-shrink: 0; padding: 4px; }
+        .task-item:hover .task-delete { opacity: 1; }
+        .task-delete:hover { color: #d88; }
+        .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 70px; color: var(--text-muted); font-size: 0.85rem; }
+        .empty-state span { font-size: 1.2rem; margin-bottom: 4px; opacity: 0.5; }
+
+        /* ===== JOURNAL ===== */
+        .journal-entries { display: flex; flex-direction: column; gap: 10px; }
+        .journal-entry { display: flex; align-items: flex-start; gap: 10px; }
+        .entry-number { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; flex-shrink: 0; margin-top: 10px; }
+        .highlights .entry-number { background: var(--accent-highlight-light); color: #c4a870; }
+        .learnings .entry-number { background: var(--accent-learning-light); color: #a888c4; }
+        .grateful .entry-number { background: var(--accent-grateful-light); color: #c4a088; }
+        .journal-entry textarea { flex: 1; min-width: 0; background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; color: var(--text-primary); font-family: 'Inter', sans-serif; font-size: 0.95rem; resize: none; height: 50px; line-height: 1.5; }
+        .journal-entry textarea::placeholder { color: var(--text-muted); }
+        .journal-entry textarea:focus { outline: none; border-color: #ccc; background: #fff; }
+
+        /* ===== PHOTOS SECTION ===== */
+        .photos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px; margin-top: 10px; }
+        .photo-item { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; cursor: pointer; }
+        .photo-item img { width: 100%; height: 100%; object-fit: cover; }
+        .photo-item .photo-delete { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.5); color: #fff; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; opacity: 0; transition: opacity 0.2s; font-size: 0.7rem; }
+        .photo-item:hover .photo-delete { opacity: 1; }
+        .photo-upload { display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 1; border: 2px dashed var(--border); border-radius: 10px; cursor: pointer; color: var(--text-muted); transition: all 0.2s; min-height: 80px; }
+        .photo-upload:hover { border-color: var(--accent-photos); background: var(--accent-photos-light); }
+        .photo-upload span { font-size: 1.5rem; }
+        .photo-upload small { font-size: 0.7rem; margin-top: 4px; }
+        .photo-upload input { display: none; }
+
+        /* ===== WEEKLY VIEW ===== */
+        .week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; width: 100%; }
+        @media (max-width: 900px) { .week-grid { grid-template-columns: repeat(4, 1fr); } }
+        @media (max-width: 600px) { .week-grid { grid-template-columns: repeat(2, 1fr); } }
+        .day-card { background: var(--bg-card); border-radius: 14px; padding: 16px; border: 1px solid var(--border); box-shadow: var(--shadow); min-height: 180px; cursor: pointer; transition: all 0.2s; }
+        .day-card:hover { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .day-card.today { border: 2px solid var(--accent-work); }
+        .day-card-header { text-align: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+        .day-name { font-weight: 600; font-size: 0.9rem; color: var(--text-primary); }
+        .day-date { font-size: 0.75rem; color: var(--text-muted); margin-top: 3px; }
+        .day-task { padding: 6px 10px; background: var(--bg-input); border-radius: 6px; margin-bottom: 6px; font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+        .day-task.completed { opacity: 0.5; text-decoration: line-through; }
+        .day-task-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+        .day-task-dot.work { background: var(--accent-work); }
+        .day-task-dot.education { background: var(--accent-education); }
+        .day-task-dot.other { background: var(--accent-other); }
+        .day-task-dot.fitness { background: var(--accent-fitness); }
+        .day-photos { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+        .day-photos img { width: 28px; height: 28px; border-radius: 4px; object-fit: cover; }
+
+        /* ===== MONTHLY VIEW ===== */
+        .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; }
+        .month-header { text-align: center; font-weight: 600; font-size: 0.8rem; color: var(--text-muted); padding: 10px; }
+        .month-day { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 8px; min-height: 70px; font-size: 0.85rem; cursor: pointer; transition: all 0.2s ease; }
+        .month-day:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+        .month-day.today { border: 2px solid var(--accent-work); }
+        .month-day.other-month { opacity: 0.3; }
+        .month-day-number { font-weight: 600; color: var(--text-primary); margin-bottom: 4px; font-size: 0.85rem; }
+        .month-day-dots { display: flex; gap: 3px; flex-wrap: wrap; }
+        .month-dot { width: 6px; height: 6px; border-radius: 50%; }
+        .month-day-photo { width: 20px; height: 20px; border-radius: 3px; object-fit: cover; margin-top: 4px; }
+
+        /* ===== YEARLY VIEW ===== */
+        .year-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; width: 100%; }
+        @media (max-width: 700px) { .year-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 400px) { .year-grid { grid-template-columns: 1fr; } }
+        .year-month { background: var(--bg-card); border-radius: 14px; padding: 18px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+        .year-month.current { border: 2px solid var(--accent-work); }
+        .year-month-name { font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; }
+        .year-month textarea { width: 100%; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-family: 'Inter', sans-serif; font-size: 0.85rem; color: var(--text-primary); resize: none; height: 70px; }
+        .year-month textarea:focus { outline: none; border-color: #ccc; }
+
+        /* ===== GOALS (keeping smaller) ===== */
+        #page-goals .card { padding: 16px; }
+        #page-goals .card-icon { width: 32px; height: 32px; font-size: 0.9rem; }
+        #page-goals .card-title { font-size: 0.95rem; }
+        #page-goals .goal-item textarea { font-size: 0.8rem; height: 40px; }
+
+        .goals-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; width: 100%; }
+        @media (max-width: 600px) { .goals-grid { grid-template-columns: 1fr; } }
+        .goal-item { display: flex; align-items: flex-start; gap: 8px; padding: 10px; background: var(--bg-input); border-radius: 8px; margin-bottom: 6px; }
+        .goal-item textarea { flex: 1; min-width: 0; background: transparent; border: none; font-family: 'Inter', sans-serif; font-size: 0.8rem; color: var(--text-primary); resize: none; height: 40px; line-height: 1.4; }
+        .goal-item textarea:focus { outline: none; }
+        .goal-icon { font-size: 1rem; }
+
+        /* ===== ABSTRACT GOALS ===== */
+        .abstract-goals { margin-bottom: 20px; }
+        .abstract-goals .card { width: 100%; }
+        .abstract-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px; background: var(--bg-input); border-radius: 8px; margin-bottom: 8px; }
+        .abstract-item textarea { flex: 1; min-width: 0; background: transparent; border: none; font-family: 'Inter', sans-serif; font-size: 0.85rem; color: var(--text-primary); resize: none; height: 50px; line-height: 1.5; }
+        .abstract-item textarea:focus { outline: none; }
+        .abstract-item .goal-icon { font-size: 1.2rem; margin-top: 4px; }
+        .abstract-item .delete-abstract { opacity: 0; background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.8rem; padding: 4px; transition: opacity 0.2s; }
+        .abstract-item:hover .delete-abstract { opacity: 1; }
+        .abstract-item .delete-abstract:hover { color: #d88; }
+        .add-abstract-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; background: var(--bg-input); border: 1px dashed var(--border); border-radius: 8px; color: var(--text-muted); font-size: 0.8rem; cursor: pointer; transition: all 0.2s; }
+        .add-abstract-btn:hover { background: #f0ebe5; color: var(--text-secondary); }
+
+        /* ===== TO BUY ===== */
+        .buy-categories { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; }
+        @media (max-width: 700px) { .buy-categories { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 450px) { .buy-categories { grid-template-columns: 1fr; } }
+        .buy-item { display: flex; align-items: center; gap: 8px; padding: 10px; background: var(--bg-input); border-radius: 8px; margin-bottom: 6px; cursor: pointer; }
+        .buy-item.purchased { opacity: 0.5; }
+        .buy-item.purchased .buy-text { text-decoration: line-through; }
+        .buy-checkbox { width: 16px; height: 16px; border: 2px solid #b4d4e8; border-radius: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .buy-item.purchased .buy-checkbox { background: #b4d4e8; }
+        .buy-item.purchased .buy-checkbox::after { content: '✓'; color: #fff; font-size: 0.55rem; }
+        .buy-text { flex: 1; font-size: 0.9rem; color: var(--text-secondary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .buy-price { font-size: 0.8rem; color: var(--text-muted); font-weight: 500; flex-shrink: 0; }
+
+        /* ===== REVIEW PAGE ===== */
+        .review-tabs { display: flex; gap: 10px; justify-content: center; margin-bottom: 24px; flex-wrap: wrap; }
+        .review-tab { padding: 10px 24px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-secondary); font-family: 'Inter', sans-serif; font-size: 0.9rem; cursor: pointer; border-radius: 24px; transition: all 0.2s; }
+        .review-tab:hover { background: var(--bg-input); }
+        .review-tab.active { background: var(--accent-highlight-light); color: #c4a870; border-color: var(--accent-highlight); }
+
+        .review-table { width: 100%; background: var(--bg-card); border-radius: 16px; border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden; }
+        .review-table table { width: 100%; border-collapse: collapse; }
+        .review-table th { background: var(--bg-input); padding: 16px 20px; text-align: left; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border); }
+        .review-table td { padding: 16px 20px; border-bottom: 1px solid var(--border); font-size: 0.95rem; color: var(--text-primary); vertical-align: top; }
+        .review-table tr:last-child td { border-bottom: none; }
+        .review-table tr:hover td { background: var(--bg-input); }
+        .review-table .day-col { width: 90px; font-weight: 500; color: var(--text-secondary); }
+        .review-table .date-col { width: 110px; color: var(--text-muted); font-size: 0.85rem; }
+        .review-table .highlights-col { color: var(--text-primary); }
+        .review-table .highlights-col ul { margin: 0; padding-left: 18px; }
+        .review-table .highlights-col li { margin-bottom: 6px; }
+        .review-table .highlights-col li:last-child { margin-bottom: 0; }
+        .review-empty { text-align: center; padding: 80px 24px; color: var(--text-muted); }
+        .review-empty span { font-size: 2.5rem; display: block; margin-bottom: 12px; opacity: 0.5; }
+
+        /* ===== PHOTO COLLAGE ===== */
+        .photo-collage { margin-top: 24px; }
+        .photo-collage h3 { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--text-primary); margin-bottom: 16px; text-align: center; }
+        .collage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+        .collage-item { aspect-ratio: 1; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); position: relative; }
+        .collage-item img { width: 100%; height: 100%; object-fit: cover; }
+        .collage-item .collage-date { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.7)); color: #fff; padding: 20px 10px 8px; font-size: 0.7rem; text-align: center; }
+        .collage-empty { text-align: center; padding: 40px; color: var(--text-muted); background: var(--bg-card); border-radius: 16px; border: 1px solid var(--border); }
+
+        /* ===== WEEK/MONTH SUMMARY ===== */
+        .period-summary { background: var(--bg-card); border-radius: 16px; padding: 24px; margin-top: 24px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+        .period-summary h3 { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--text-primary); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+        .summary-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+        @media (max-width: 600px) { .summary-stats { grid-template-columns: repeat(2, 1fr); } }
+        .stat-item { text-align: center; padding: 16px; background: var(--bg-input); border-radius: 12px; }
+        .stat-number { font-size: 1.8rem; font-weight: 600; color: var(--text-primary); }
+        .stat-label { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+
+        /* ===== PAGES ===== */
+        .page { display: none; }
+        .page.active { display: block; }
+
+        /* ===== SAVE INDICATOR ===== */
+        .save-indicator { position: fixed; bottom: 20px; right: 20px; background: var(--bg-card); border: 1px solid var(--border); padding: 10px 18px; border-radius: 24px; font-size: 0.8rem; color: var(--text-secondary); opacity: 0; transform: translateY(10px); transition: all 0.3s ease; box-shadow: var(--shadow); z-index: 1000; }
+        .save-indicator.show { opacity: 1; transform: translateY(0); }
+
+        /* ===== AFFIRMATIONS ===== */
+        .affirmation {
+            text-align: center;
+            padding: 40px 20px 20px;
+            font-family: 'Playfair Display', serif;
+            font-size: 0.95rem;
+            font-style: italic;
+            color: var(--text-muted);
+            opacity: 0.7;
+            letter-spacing: 0.3px;
+            line-height: 1.6;
+            position: relative;
+        }
+        .affirmation::before {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+        }
+        .affirmation-subtle {
+            text-align: center;
+            padding: 30px 20px 10px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            opacity: 0.5;
+            letter-spacing: 0.5px;
+        }
+        .affirmation-card {
+            background: linear-gradient(135deg, var(--accent-highlight-light) 0%, var(--accent-learning-light) 100%);
+            border-radius: 16px;
+            padding: 24px 32px;
+            margin-top: 24px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+        .affirmation-card .affirmation-text {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1rem;
+            font-style: italic;
+            color: var(--text-secondary);
+            line-height: 1.7;
+        }
+        .affirmation-card .affirmation-icon {
+            font-size: 1.5rem;
+            margin-bottom: 12px;
+            opacity: 0.7;
+        }
+
+        /* ===== MODAL ===== */
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: var(--bg-card); border-radius: 16px; padding: 24px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h3 { font-family: 'Playfair Display', serif; font-size: 1.3rem; }
+        .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted); }
+        .modal-close:hover { color: var(--text-primary); }
+
+        /* ===== AUTH MODAL ===== */
+        .auth-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg-primary);
+            background-image: 
+                radial-gradient(ellipse at top left, rgba(232, 180, 188, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at bottom right, rgba(180, 200, 232, 0.15) 0%, transparent 50%);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .auth-overlay.hidden {
+            display: none;
+        }
+
+        .auth-container {
+            background: var(--bg-card);
+            border-radius: 24px;
+            padding: 40px;
+            max-width: 420px;
+            width: 100%;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.1);
+            border: 1px solid var(--border);
+        }
+
+        .auth-brand {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .auth-brand h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .auth-brand p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .auth-tabs {
+            display: flex;
+            gap: 0;
+            margin-bottom: 28px;
+            background: var(--bg-input);
+            border-radius: 12px;
+            padding: 4px;
+        }
+
+        .auth-tab {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.2s ease;
+        }
+
+        .auth-tab:hover {
+            color: var(--text-secondary);
+        }
+
+        .auth-tab.active {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .auth-form {
+            display: none;
+        }
+
+        .auth-form.active {
+            display: block;
+        }
+
+        .auth-input-group {
+            margin-bottom: 20px;
+        }
+
+        .auth-input-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .auth-input-group input {
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+        }
+
+        .auth-input-group input:focus {
+            outline: none;
+            border-color: var(--accent-work);
+            background: #fff;
+        }
+
+        .auth-input-group input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .auth-btn {
+            width: 100%;
+            padding: 14px 24px;
+            background: linear-gradient(135deg, var(--accent-work) 0%, var(--accent-education) 100%);
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 8px;
+        }
+
+        .auth-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(232, 180, 188, 0.4);
+        }
+
+        .auth-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .auth-error {
+            background: #fff0f0;
+            color: #c44;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .auth-error.show {
+            display: block;
+        }
+
+        .auth-success {
+            background: #f0fff4;
+            color: #2a7;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .auth-success.show {
+            display: block;
+        }
+
+        .auth-divider {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin: 24px 0;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        .auth-divider::before,
+        .auth-divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .auth-footer {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .auth-link {
+            color: var(--accent-work);
+            text-decoration: none;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .auth-link:hover {
+            text-decoration: underline;
+        }
+
+        /* ===== LOADING STATE ===== */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg-primary);
+            z-index: 3000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .loading-overlay.hidden {
+            display: none;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent-work);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+        }
+
+        /* ===== MAIN APP (hidden when not logged in) ===== */
+        .main-app.hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Loading your planner...</div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div class="auth-overlay" id="authOverlay">
+        <div class="auth-container">
+            <div class="auth-brand">
+                <h1>Daily Planner</h1>
+                <p>Organize your life beautifully</p>
+            </div>
+
+            <div class="auth-tabs">
+                <button class="auth-tab active" data-tab="login">Sign In</button>
+                <button class="auth-tab" data-tab="signup">Sign Up</button>
+            </div>
+
+            <div class="auth-error" id="authError"></div>
+            <div class="auth-success" id="authSuccess"></div>
+
+            <!-- Login Form -->
+            <form class="auth-form active" id="loginForm">
+                <div class="auth-input-group">
+                    <label for="loginEmail">Email</label>
+                    <input type="email" id="loginEmail" placeholder="your@email.com" required>
+                </div>
+                <div class="auth-input-group">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="auth-btn" id="loginBtn">Sign In</button>
+                <div class="auth-footer">
+                    <a class="auth-link" id="forgotPasswordLink">Forgot password?</a>
+                </div>
+            </form>
+
+            <!-- Signup Form -->
+            <form class="auth-form" id="signupForm">
+                <div class="auth-input-group">
+                    <label for="signupEmail">Email</label>
+                    <input type="email" id="signupEmail" placeholder="your@email.com" required>
+                </div>
+                <div class="auth-input-group">
+                    <label for="signupPassword">Password</label>
+                    <input type="password" id="signupPassword" placeholder="••••••••" minlength="6" required>
+                </div>
+                <div class="auth-input-group">
+                    <label for="signupConfirmPassword">Confirm Password</label>
+                    <input type="password" id="signupConfirmPassword" placeholder="••••••••" minlength="6" required>
+                </div>
+                <button type="submit" class="auth-btn" id="signupBtn">Create Account</button>
+            </form>
+
+            <!-- Forgot Password Form -->
+            <form class="auth-form" id="forgotPasswordForm">
+                <div class="auth-input-group">
+                    <label for="resetEmail">Email</label>
+                    <input type="email" id="resetEmail" placeholder="your@email.com" required>
+                </div>
+                <button type="submit" class="auth-btn" id="resetBtn">Send Reset Link</button>
+                <div class="auth-footer">
+                    <a class="auth-link" id="backToLoginLink">← Back to Sign In</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div class="main-app hidden" id="mainApp">
+        <nav class="nav">
+            <div class="nav-container">
+                <div class="nav-brand">Daily Planner</div>
+                <div class="nav-tabs" id="navTabs">
+                    <button class="nav-tab active" data-page="daily">Daily</button>
+                    <button class="nav-tab" data-page="weekly">Weekly</button>
+                    <button class="nav-tab" data-page="monthly">Monthly</button>
+                    <button class="nav-tab" data-page="yearly">Yearly</button>
+                    <button class="nav-tab" data-page="review">Review</button>
+                    <button class="nav-tab" data-page="goals">Goals</button>
+                    <button class="nav-tab" data-page="buy">To Buy</button>
+                </div>
+                <div class="nav-right">
+                    <div class="sync-status" id="syncStatus">
+                        <div class="sync-dot"></div>
+                        <span>Synced</span>
+                    </div>
+                    <div class="user-menu">
+                        <div class="user-avatar" id="userAvatar">U</div>
+                        <div class="user-dropdown" id="userDropdown">
+                            <div class="user-dropdown-header">
+                                <div class="user-dropdown-email" id="userEmail">user@email.com</div>
+                            </div>
+                            <button class="user-dropdown-item" id="syncNowBtn">
+                                🔄 Sync Now
+                            </button>
+                            <button class="user-dropdown-item danger" id="logoutBtn">
+                                👋 Sign Out
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container">
+            <!-- DAILY PAGE -->
+            <div id="page-daily" class="page active">
+                <div class="date-nav">
+                    <button id="prevDay">←</button>
+                    <div class="date-display">
+                        <div class="main" id="dailyDateDisplay"></div>
+                        <div class="label" id="dailyDateLabel"></div>
+                    </div>
+                    <button id="nextDay">→</button>
+                </div>
+
+                <div class="grid-4">
+                    <div class="card work">
+                        <div class="card-header"><div class="card-icon">💼</div><h2 class="card-title">Work</h2></div>
+                        <div class="input-group">
+                            <input type="time" id="workTime" value="09:00">
+                            <input type="text" id="workTask" placeholder="Add task...">
+                            <button class="add-btn" data-category="work">+</button>
+                        </div>
+                        <ul class="task-list" id="workList"></ul>
+                    </div>
+                    <div class="card education">
+                        <div class="card-header"><div class="card-icon">📚</div><h2 class="card-title">Education</h2></div>
+                        <div class="input-group">
+                            <input type="time" id="educationTime" value="18:00">
+                            <input type="text" id="educationTask" placeholder="Add task...">
+                            <button class="add-btn" data-category="education">+</button>
+                        </div>
+                        <ul class="task-list" id="educationList"></ul>
+                    </div>
+                    <div class="card other">
+                        <div class="card-header"><div class="card-icon">✨</div><h2 class="card-title">Other</h2></div>
+                        <div class="input-group">
+                            <input type="time" id="otherTime" value="20:00">
+                            <input type="text" id="otherTask" placeholder="Add task...">
+                            <button class="add-btn" data-category="other">+</button>
+                        </div>
+                        <ul class="task-list" id="otherList"></ul>
+                    </div>
+                    <div class="card fitness">
+                        <div class="card-header"><div class="card-icon">🏃</div><h2 class="card-title">Fitness</h2></div>
+                        <div class="input-group">
+                            <input type="time" id="fitnessTime" value="07:00">
+                            <input type="text" id="fitnessTask" placeholder="Add workout...">
+                            <button class="add-btn" data-category="fitness">+</button>
+                        </div>
+                        <ul class="task-list" id="fitnessList"></ul>
+                    </div>
+                </div>
+
+                <div class="grid-3">
+                    <div class="card highlights">
+                        <div class="card-header"><div class="card-icon">⭐</div><h2 class="card-title">Highlights</h2></div>
+                        <div class="journal-entries">
+                            <div class="journal-entry"><div class="entry-number">1</div><textarea id="highlight1" placeholder="Best moment..."></textarea></div>
+                            <div class="journal-entry"><div class="entry-number">2</div><textarea id="highlight2" placeholder="Another highlight..."></textarea></div>
+                            <div class="journal-entry"><div class="entry-number">3</div><textarea id="highlight3" placeholder="One more..."></textarea></div>
+                        </div>
+                    </div>
+                    <div class="card learnings">
+                        <div class="card-header"><div class="card-icon">💡</div><h2 class="card-title">Learnings</h2></div>
+                        <div class="journal-entries">
+                            <div class="journal-entry"><div class="entry-number">1</div><textarea id="learning1" placeholder="What I learned..."></textarea></div>
+                            <div class="journal-entry"><div class="entry-number">2</div><textarea id="learning2" placeholder="Another insight..."></textarea></div>
+                        </div>
+                    </div>
+                    <div class="card grateful">
+                        <div class="card-header"><div class="card-icon">🙏</div><h2 class="card-title">Grateful For</h2></div>
+                        <div class="journal-entries">
+                            <div class="journal-entry"><div class="entry-number">1</div><textarea id="grateful1" placeholder="I'm grateful for..."></textarea></div>
+                            <div class="journal-entry"><div class="entry-number">2</div><textarea id="grateful2" placeholder="Also thankful for..."></textarea></div>
+                            <div class="journal-entry"><div class="entry-number">3</div><textarea id="grateful3" placeholder="And..."></textarea></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Photos Section -->
+                <div class="card photos" style="margin-top: 4px;">
+                    <div class="card-header"><div class="card-icon">📸</div><h2 class="card-title">Photos of the Day</h2><span class="card-subtitle">Capture memories</span></div>
+                    <div class="photos-grid" id="photosGrid">
+                        <label class="photo-upload">
+                            <span>+</span>
+                            <small>Add photo</small>
+                            <input type="file" accept="image/*" id="photoInput" multiple>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="affirmation">Today I choose to be present, productive, and grateful for every moment.</div>
+            </div>
+
+            <!-- WEEKLY PAGE -->
+            <div id="page-weekly" class="page">
+                <div class="page-header"><h1>Weekly Overview</h1><p class="subtitle">Plan your week</p></div>
+                <div class="date-nav">
+                    <button id="prevWeek">←</button>
+                    <div class="date-display"><div class="main" id="weekDisplay"></div><div class="label">week view</div></div>
+                    <button id="nextWeek">→</button>
+                </div>
+                <div class="week-grid" id="weekGrid"></div>
+                <div class="period-summary" id="weekSummary"></div>
+                <div class="affirmation-subtle">✨ Small steps every day lead to big transformations</div>
+            </div>
+
+            <!-- MONTHLY PAGE -->
+            <div id="page-monthly" class="page">
+                <div class="page-header"><h1>Monthly View</h1><p class="subtitle">The bigger picture</p></div>
+                <div class="date-nav">
+                    <button id="prevMonth">←</button>
+                    <div class="date-display"><div class="main" id="monthDisplay"></div><div class="label">month view</div></div>
+                    <button id="nextMonth">→</button>
+                </div>
+                <div class="month-grid" id="monthGrid"></div>
+                <div class="period-summary" id="monthSummary"></div>
+                <div class="affirmation-subtle">🌙 Progress, not perfection — every day counts</div>
+            </div>
+
+            <!-- YEARLY PAGE -->
+            <div id="page-yearly" class="page">
+                <div class="page-header"><h1 id="yearTitle">2025 Goals</h1><p class="subtitle">Plan your year</p></div>
+                <div class="date-nav">
+                    <button id="prevYear">←</button>
+                    <div class="date-display"><div class="main" id="yearDisplay"></div><div class="label">year view</div></div>
+                    <button id="nextYear">→</button>
+                </div>
+                <div class="year-grid" id="yearGrid"></div>
+                <div class="affirmation">I am building the life I've always dreamed of, one intention at a time.</div>
+            </div>
+
+            <!-- REVIEW PAGE -->
+            <div id="page-review" class="page">
+                <div class="page-header"><h1>Highlights Review</h1><p class="subtitle">Reflect on your journey</p></div>
+                <div class="review-tabs">
+                    <button class="review-tab active" data-view="month">This Month</button>
+                    <button class="review-tab" data-view="year">This Year</button>
+                    <button class="review-tab" data-view="photos">Photo Collage</button>
+                </div>
+                <div class="date-nav">
+                    <button id="prevReview">←</button>
+                    <div class="date-display"><div class="main" id="reviewDisplay"></div><div class="label" id="reviewLabel">month review</div></div>
+                    <button id="nextReview">→</button>
+                </div>
+                <div class="review-table" id="reviewTable"></div>
+                <div class="photo-collage" id="photoCollage"></div>
+                <div class="affirmation-subtle">🌿 Every moment remembered is a blessing honored</div>
+            </div>
+
+            <!-- GOALS PAGE -->
+            <div id="page-goals" class="page">
+                <div class="page-header"><h1>Life Goals</h1><p class="subtitle">Dream big</p></div>
+                
+                <div class="abstract-goals">
+                    <div class="card abstract">
+                        <div class="card-header">
+                            <div class="card-icon">🌌</div>
+                            <h2 class="card-title">Abstract Goals</h2>
+                            <span class="card-subtitle">No timeline, just direction</span>
+                        </div>
+                        <div id="abstractGoalsList"></div>
+                        <div class="add-abstract-btn" id="addAbstractBtn">+ Add abstract goal</div>
+                    </div>
+                </div>
+
+                <div class="goals-grid">
+                    <div class="card goals-card">
+                        <div class="card-header"><div class="card-icon">🎯</div><h2 class="card-title">Career</h2></div>
+                        <div class="goal-item"><span class="goal-icon">💼</span><textarea id="goal-career-1" placeholder="Career goals..."></textarea></div>
+                        <div class="goal-item"><span class="goal-icon">📈</span><textarea id="goal-career-2" placeholder="Skills to develop..."></textarea></div>
+                    </div>
+                    <div class="card goals-card">
+                        <div class="card-header"><div class="card-icon">📚</div><h2 class="card-title">Learning</h2></div>
+                        <div class="goal-item"><span class="goal-icon">🧠</span><textarea id="goal-learning-1" placeholder="What to learn..."></textarea></div>
+                        <div class="goal-item"><span class="goal-icon">📖</span><textarea id="goal-learning-2" placeholder="Books, courses..."></textarea></div>
+                    </div>
+                    <div class="card goals-card">
+                        <div class="card-header"><div class="card-icon">💪</div><h2 class="card-title">Health</h2></div>
+                        <div class="goal-item"><span class="goal-icon">🏃</span><textarea id="goal-health-1" placeholder="Fitness goals..."></textarea></div>
+                        <div class="goal-item"><span class="goal-icon">🥗</span><textarea id="goal-health-2" placeholder="Health habits..."></textarea></div>
+                    </div>
+                    <div class="card goals-card">
+                        <div class="card-header"><div class="card-icon">❤️</div><h2 class="card-title">Relationships</h2></div>
+                        <div class="goal-item"><span class="goal-icon">👥</span><textarea id="goal-rel-1" placeholder="Connections..."></textarea></div>
+                        <div class="goal-item"><span class="goal-icon">💝</span><textarea id="goal-rel-2" placeholder="Relationships..."></textarea></div>
+                    </div>
+                    <div class="card goals-card">
+                        <div class="card-header"><div class="card-icon">💰</div><h2 class="card-title">Financial</h2></div>
+                        <div class="goal-item"><span class="goal-icon">🏦</span><textarea id="goal-finance-1" placeholder="Savings goals..."></textarea></div>
+                        <div class="goal-item"><span class="goal-icon">📊</span><textarea id="goal-finance-2" placeholder="Milestones..."></textarea></div>
+                    </div>
+                    <div class="card goals-card">
+                        <div class="card-header"><div class="card-icon">✨</div><h2 class="card-title">Personal</h2></div>
+                        <div class="goal-item"><span class="goal-icon">🌟</span><textarea id="goal-personal-1" placeholder="Personal growth..."></textarea></div>
+                        <div class="goal-item"><span class="goal-icon">🎨</span><textarea id="goal-personal-2" placeholder="Hobbies..."></textarea></div>
+                    </div>
+                </div>
+
+                <div class="affirmation-card">
+                    <div class="affirmation-icon">🦋</div>
+                    <div class="affirmation-text">The person you're becoming is worth all the work you're putting in.</div>
+                </div>
+            </div>
+
+            <!-- TO BUY PAGE -->
+            <div id="page-buy" class="page">
+                <div class="page-header"><h1>Shopping List</h1><p class="subtitle">Things to buy</p></div>
+                <div class="buy-categories">
+                    <div class="card buy-card">
+                        <div class="card-header"><div class="card-icon">🛒</div><h2 class="card-title">Essentials</h2></div>
+                        <div class="input-group">
+                            <input type="text" id="buyEssentialsText" placeholder="Add item...">
+                            <input type="text" id="buyEssentialsPrice" placeholder="₹" style="width:60px;flex:none;">
+                            <button class="add-btn" data-buy="essentials">+</button>
+                        </div>
+                        <div id="buyEssentialsList"></div>
+                    </div>
+                    <div class="card buy-card">
+                        <div class="card-header"><div class="card-icon">👕</div><h2 class="card-title">Clothing</h2></div>
+                        <div class="input-group">
+                            <input type="text" id="buyClothingText" placeholder="Add item...">
+                            <input type="text" id="buyClothingPrice" placeholder="₹" style="width:60px;flex:none;">
+                            <button class="add-btn" data-buy="clothing">+</button>
+                        </div>
+                        <div id="buyClothingList"></div>
+                    </div>
+                    <div class="card buy-card">
+                        <div class="card-header"><div class="card-icon">📱</div><h2 class="card-title">Tech</h2></div>
+                        <div class="input-group">
+                            <input type="text" id="buyTechText" placeholder="Add item...">
+                            <input type="text" id="buyTechPrice" placeholder="₹" style="width:60px;flex:none;">
+                            <button class="add-btn" data-buy="tech">+</button>
+                        </div>
+                        <div id="buyTechList"></div>
+                    </div>
+                    <div class="card buy-card">
+                        <div class="card-header"><div class="card-icon">🏠</div><h2 class="card-title">Home</h2></div>
+                        <div class="input-group">
+                            <input type="text" id="buyHomeText" placeholder="Add item...">
+                            <input type="text" id="buyHomePrice" placeholder="₹" style="width:60px;flex:none;">
+                            <button class="add-btn" data-buy="home">+</button>
+                        </div>
+                        <div id="buyHomeList"></div>
+                    </div>
+                    <div class="card buy-card">
+                        <div class="card-header"><div class="card-icon">📚</div><h2 class="card-title">Books</h2></div>
+                        <div class="input-group">
+                            <input type="text" id="buyBooksText" placeholder="Add item...">
+                            <input type="text" id="buyBooksPrice" placeholder="₹" style="width:60px;flex:none;">
+                            <button class="add-btn" data-buy="books">+</button>
+                        </div>
+                        <div id="buyBooksList"></div>
+                    </div>
+                    <div class="card buy-card">
+                        <div class="card-header"><div class="card-icon">🎁</div><h2 class="card-title">Wishlist</h2></div>
+                        <div class="input-group">
+                            <input type="text" id="buyWishlistText" placeholder="Add item...">
+                            <input type="text" id="buyWishlistPrice" placeholder="₹" style="width:60px;flex:none;">
+                            <button class="add-btn" data-buy="wishlist">+</button>
+                        </div>
+                        <div id="buyWishlistList"></div>
+                    </div>
+                </div>
+                <div class="affirmation-subtle">💫 I attract abundance by being grateful for what I have</div>
+            </div>
+        </div>
+
+        <div class="save-indicator" id="saveIndicator">✓ Saved</div>
+    </div>
+
+    <!-- Load App Modules -->
+    <script src="js/config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/database.js"></script>
+    <script src="js/sync.js"></script>
+
+    <script>
+        // ===== GLOBAL STATE =====
+        let data = { tasks: {}, journal: {}, goals: {}, yearlyGoals: {}, buyList: {}, abstractGoals: [], photos: {} };
+        let currentDate = new Date();
+        let currentWeekStart = getWeekStart(new Date());
+        let currentMonth = new Date();
+        let currentYear = new Date().getFullYear();
+        let reviewMonth = new Date();
+        let reviewYear = new Date().getFullYear();
+        let reviewMode = 'month';
+
+        // App instances
+        let auth = null;
+        let db = null;
+        let syncManager = null;
+
+        // ===== INITIALIZATION =====
+        async function initApp() {
+            try {
+                console.log('Initializing app...');
+                
+                // Initialize Supabase client - CDN exposes it on window.supabase
+                const { createClient } = window.supabase || supabase;
+                const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                console.log('Supabase client created');
+                
+                // Initialize modules
+                auth = new Auth(supabaseClient);
+                db = new Database(supabaseClient);
+                syncManager = new SyncManager(db, APP_CONFIG);
+                console.log('Modules initialized');
+
+                // Initialize auth listener
+                auth.init();
+
+                // Set up auth state change handler
+                auth.onAuthChange((event, user) => {
+                    console.log('Auth state changed:', event, user?.email);
+                    handleAuthStateChange(event, user);
+                });
+
+                // Check for existing session
+                const user = await auth.getUser();
+                console.log('Current user:', user?.email);
+                
+                if (user) {
+                    await showMainApp(user);
+                } else {
+                    showAuthScreen();
+                }
+            } catch (error) {
+                console.error('Init error:', error);
+                // Show auth screen as fallback
+                showAuthScreen();
+            }
+        }
+
+        async function handleAuthStateChange(event, user) {
+            console.log('Auth state changed:', event, user?.email);
+            
+            if (event === 'SIGNED_IN' && user) {
+                await showMainApp(user);
+            } else if (event === 'SIGNED_OUT') {
+                showAuthScreen();
+            }
+        }
+
+        async function showMainApp(user) {
+            console.log('Showing main app for:', user?.email);
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+            document.getElementById('authOverlay').classList.add('hidden');
+            
+            try {
+                // Set up user display
+                const userEmail = user?.email || 'User';
+                document.getElementById('userEmail').textContent = userEmail;
+                document.getElementById('userAvatar').textContent = userEmail.charAt(0).toUpperCase();
+
+                // Load data from local storage first (fast)
+                loadLocalData();
+
+                // Initialize the planner UI
+                setupNavigation();
+                setupEventListeners();
+                updateDailyView();
+
+                // Show main app
+                document.getElementById('mainApp').classList.remove('hidden');
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                
+                console.log('Main app displayed');
+            } catch (error) {
+                console.error('Error initializing app:', error);
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                document.getElementById('mainApp').classList.remove('hidden');
+            }
+        }
+
+        function showAuthScreen() {
+            console.log('Showing auth screen');
+            document.getElementById('loadingOverlay').classList.add('hidden');
+            document.getElementById('mainApp').classList.add('hidden');
+            document.getElementById('authOverlay').classList.remove('hidden');
+            
+            // Clear data
+            data = { tasks: {}, journal: {}, goals: {}, yearlyGoals: {}, buyList: {}, abstractGoals: [], photos: {} };
+        }
+
+        // ===== AUTH UI =====
+        function setupAuthUI() {
+            // Tab switching
+            document.querySelectorAll('.auth-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabName = tab.dataset.tab;
+                    document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    
+                    document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+                    if (tabName === 'login') {
+                        document.getElementById('loginForm').classList.add('active');
+                    } else if (tabName === 'signup') {
+                        document.getElementById('signupForm').classList.add('active');
+                    }
+                    
+                    hideAuthMessages();
+                });
+            });
+
+            // Forgot password link
+            document.getElementById('forgotPasswordLink').addEventListener('click', () => {
+                document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+                document.getElementById('forgotPasswordForm').classList.add('active');
+                hideAuthMessages();
+            });
+
+            // Back to login link
+            document.getElementById('backToLoginLink').addEventListener('click', () => {
+                document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+                document.querySelector('.auth-tab[data-tab="login"]').classList.add('active');
+                document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
+                document.getElementById('loginForm').classList.add('active');
+                hideAuthMessages();
+            });
+
+            // Login form
+            document.getElementById('loginForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('loginEmail').value;
+                const password = document.getElementById('loginPassword').value;
+                
+                document.getElementById('loginBtn').disabled = true;
+                hideAuthMessages();
+                
+                try {
+                    const { error } = await auth.signIn(email, password);
+                    if (error) throw error;
+                } catch (error) {
+                    showAuthError(error.message);
+                } finally {
+                    document.getElementById('loginBtn').disabled = false;
+                }
+            });
+
+            // Signup form
+            document.getElementById('signupForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('signupEmail').value;
+                const password = document.getElementById('signupPassword').value;
+                const confirmPassword = document.getElementById('signupConfirmPassword').value;
+                
+                if (password !== confirmPassword) {
+                    showAuthError('Passwords do not match');
+                    return;
+                }
+                
+                document.getElementById('signupBtn').disabled = true;
+                hideAuthMessages();
+                
+                try {
+                    const { error } = await auth.signUp(email, password);
+                    if (error) throw error;
+                    showAuthSuccess('Account created! Check your email to verify your account.');
+                } catch (error) {
+                    showAuthError(error.message);
+                } finally {
+                    document.getElementById('signupBtn').disabled = false;
+                }
+            });
+
+            // Forgot password form
+            document.getElementById('forgotPasswordForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('resetEmail').value;
+                
+                document.getElementById('resetBtn').disabled = true;
+                hideAuthMessages();
+                
+                try {
+                    const { error } = await auth.resetPassword(email);
+                    if (error) throw error;
+                    showAuthSuccess('Password reset link sent to your email!');
+                } catch (error) {
+                    showAuthError(error.message);
+                } finally {
+                    document.getElementById('resetBtn').disabled = false;
+                }
+            });
+        }
+
+        function showAuthError(message) {
+            const el = document.getElementById('authError');
+            el.textContent = message;
+            el.classList.add('show');
+        }
+
+        function showAuthSuccess(message) {
+            const el = document.getElementById('authSuccess');
+            el.textContent = message;
+            el.classList.add('show');
+        }
+
+        function hideAuthMessages() {
+            document.getElementById('authError').classList.remove('show');
+            document.getElementById('authSuccess').classList.remove('show');
+        }
+
+        // ===== USER MENU =====
+        function setupUserMenu() {
+            const avatar = document.getElementById('userAvatar');
+            const dropdown = document.getElementById('userDropdown');
+            
+            avatar.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dropdown.classList.toggle('active');
+            });
+
+            document.addEventListener('click', () => {
+                dropdown.classList.remove('active');
+            });
+
+            document.getElementById('logoutBtn').addEventListener('click', async () => {
+                await auth.signOut();
+            });
+
+            document.getElementById('syncNowBtn').addEventListener('click', async () => {
+                dropdown.classList.remove('active');
+                await syncManager.sync();
+            });
+        }
+
+        // ===== SYNC STATUS =====
+        function updateSyncStatus(status, message) {
+            const el = document.getElementById('syncStatus');
+            el.className = 'sync-status ' + status;
+            el.querySelector('span').textContent = message || status.charAt(0).toUpperCase() + status.slice(1);
+        }
+
+        // ===== DATA LOADING =====
+        function loadLocalData() {
+            try {
+                const saved = localStorage.getItem('dailyPlannerData');
+                if (saved) data = { ...data, ...JSON.parse(saved) };
+            } catch(e) { console.error('Error loading local data:', e); }
+            if (!data.buyList.essentials) data.buyList = { essentials: [], clothing: [], tech: [], home: [], books: [], wishlist: [] };
+            if (!data.abstractGoals) data.abstractGoals = [];
+            if (!data.photos) data.photos = {};
+        }
+
+        async function pullDataFromServer() {
+            if (!db || !auth) return;
+            
+            try {
+                const session = await auth.getSession();
+                if (!session) return;
+
+                // Pull all data types
+                const [tasks, journal, goals, yearlyGoals, buyList, abstractGoals] = await Promise.all([
+                    db.getTasks(session.user.id),
+                    db.getJournal(session.user.id),
+                    db.getGoals(session.user.id),
+                    db.getYearlyGoals(session.user.id),
+                    db.getBuyList(session.user.id),
+                    db.getAbstractGoals(session.user.id)
+                ]);
+
+                // Merge with local data (server takes precedence for now)
+                if (tasks) data.tasks = { ...data.tasks, ...tasks };
+                if (journal) data.journal = { ...data.journal, ...journal };
+                if (goals) data.goals = { ...data.goals, ...goals };
+                if (yearlyGoals) data.yearlyGoals = { ...data.yearlyGoals, ...yearlyGoals };
+                if (buyList) data.buyList = { ...data.buyList, ...buyList };
+                if (abstractGoals && abstractGoals.length) data.abstractGoals = abstractGoals;
+
+                // Save merged data locally
+                saveLocalData();
+
+                // Refresh current view
+                updateDailyView();
+            } catch (error) {
+                console.error('Error pulling data from server:', error);
+            }
+        }
+
+        function saveLocalData() {
+            try {
+                localStorage.setItem('dailyPlannerData', JSON.stringify(data));
+            } catch(e) {
+                if (e.name === 'QuotaExceededError') {
+                    alert('Storage full! Consider removing some old photos.');
+                }
+            }
+        }
+
+        function saveData() {
+            saveLocalData();
+            
+            // Show save indicator
+            const el = document.getElementById('saveIndicator');
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 1200);
+        }
+
+        // ===== ORIGINAL PLANNER FUNCTIONS =====
+        function getDateKey(d) { return d.toISOString().split('T')[0]; }
+
+        function getDayData(date) {
+            const key = getDateKey(date);
+            if (!data.tasks[key]) data.tasks[key] = { work: [], education: [], other: [], fitness: [] };
+            if (!data.journal[key]) data.journal[key] = { highlights: ['','',''], learnings: ['',''], grateful: ['','',''] };
+            if (!data.photos[key]) data.photos[key] = [];
+            return { tasks: data.tasks[key], journal: data.journal[key], photos: data.photos[key] };
+        }
+
+        function setupNavigation() {
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const page = this.dataset.page;
+                    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                    document.getElementById('page-' + page).classList.add('active');
+                    if (page === 'weekly') renderWeekView();
+                    if (page === 'monthly') renderMonthView();
+                    if (page === 'yearly') renderYearView();
+                    if (page === 'goals') { loadGoals(); renderAbstractGoals(); }
+                    if (page === 'buy') renderBuyLists();
+                    if (page === 'review') renderReview();
+                });
+            });
+        }
+
+        function updateDailyView() {
+            const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('dailyDateDisplay').textContent = currentDate.toLocaleDateString('en-US', opts);
+            const today = new Date();
+            const label = document.getElementById('dailyDateLabel');
+            if (getDateKey(currentDate) === getDateKey(today)) label.textContent = "today";
+            else if (currentDate > today) label.textContent = 'upcoming';
+            else label.textContent = 'past';
+            renderDailyTasks();
+            loadDailyJournal();
+            renderDailyPhotos();
+        }
+
+        function renderDailyTasks() {
+            ['work', 'education', 'other', 'fitness'].forEach(cat => {
+                const list = document.getElementById(cat + 'List');
+                const dayData = getDayData(currentDate);
+                const tasks = dayData.tasks[cat] || [];
+                if (!tasks.length) { list.innerHTML = '<div class="empty-state"><span>📝</span>No tasks</div>'; return; }
+                const sorted = [...tasks].sort((a, b) => a.time.localeCompare(b.time));
+                list.innerHTML = sorted.map(t => `
+                    <li class="task-item ${t.completed ? 'completed' : ''}" data-cat="${cat}" data-id="${t.id}">
+                        <div class="task-checkbox"></div>
+                        <span class="task-time">${formatTime(t.time)}</span>
+                        <span class="task-text">${esc(t.text)}</span>
+                        <button class="task-delete" data-cat="${cat}" data-id="${t.id}">✕</button>
+                    </li>
+                `).join('');
+            });
+        }
+
+        function loadDailyJournal() {
+            const dayData = getDayData(currentDate);
+            ['highlight1','highlight2','highlight3'].forEach((id,i) => document.getElementById(id).value = dayData.journal.highlights[i] || '');
+            ['learning1','learning2'].forEach((id,i) => document.getElementById(id).value = dayData.journal.learnings[i] || '');
+            ['grateful1','grateful2','grateful3'].forEach((id,i) => document.getElementById(id).value = dayData.journal.grateful[i] || '');
+        }
+
+        function saveDailyJournal() {
+            const dayData = getDayData(currentDate);
+            dayData.journal.highlights = [document.getElementById('highlight1').value, document.getElementById('highlight2').value, document.getElementById('highlight3').value];
+            dayData.journal.learnings = [document.getElementById('learning1').value, document.getElementById('learning2').value];
+            dayData.journal.grateful = [document.getElementById('grateful1').value, document.getElementById('grateful2').value, document.getElementById('grateful3').value];
+            saveData();
+        }
+
+        // ===== PHOTOS =====
+        function renderDailyPhotos() {
+            const grid = document.getElementById('photosGrid');
+            const key = getDateKey(currentDate);
+            const photos = data.photos[key] || [];
+            
+            grid.innerHTML = photos.map((photo, i) => `
+                <div class="photo-item">
+                    <img src="${photo}" alt="Photo ${i+1}">
+                    <button class="photo-delete" data-index="${i}">✕</button>
+                </div>
+            `).join('') + `
+                <label class="photo-upload">
+                    <span>+</span>
+                    <small>Add photo</small>
+                    <input type="file" accept="image/*" id="photoInput" multiple>
+                </label>
+            `;
+
+            document.getElementById('photoInput').addEventListener('change', handlePhotoUpload);
+            grid.querySelectorAll('.photo-delete').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const idx = parseInt(this.dataset.index);
+                    data.photos[key].splice(idx, 1);
+                    saveData();
+                    renderDailyPhotos();
+                });
+            });
+        }
+
+        function handlePhotoUpload(e) {
+            const files = e.target.files;
+            const key = getDateKey(currentDate);
+            if (!data.photos[key]) data.photos[key] = [];
+
+            Array.from(files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        const maxSize = 400;
+                        let w = img.width, h = img.height;
+                        if (w > h) { if (w > maxSize) { h *= maxSize/w; w = maxSize; } }
+                        else { if (h > maxSize) { w *= maxSize/h; h = maxSize; } }
+                        canvas.width = w;
+                        canvas.height = h;
+                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        const compressed = canvas.toDataURL('image/jpeg', 0.7);
+                        data.photos[key].push(compressed);
+                        saveData();
+                        renderDailyPhotos();
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function getWeekStart(d) {
+            const date = new Date(d);
+            const day = date.getDay();
+            const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+            return new Date(date.setDate(diff));
+        }
+
+        function renderWeekView() {
+            const grid = document.getElementById('weekGrid');
+            const today = getDateKey(new Date());
+            const weekEnd = new Date(currentWeekStart);
+            weekEnd.setDate(weekEnd.getDate() + 6);
+            document.getElementById('weekDisplay').textContent = `${currentWeekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+            
+            let html = '';
+            let weekStats = { total: 0, completed: 0, photos: 0 };
+            
+            for (let i = 0; i < 7; i++) {
+                const date = new Date(currentWeekStart);
+                date.setDate(date.getDate() + i);
+                const key = getDateKey(date);
+                const isToday = key === today;
+                const dayData = getDayData(date);
+                const allTasks = [...dayData.tasks.work.map(t => ({ ...t, cat: 'work' })), ...dayData.tasks.education.map(t => ({ ...t, cat: 'education' })), ...dayData.tasks.other.map(t => ({ ...t, cat: 'other' })), ...dayData.tasks.fitness.map(t => ({ ...t, cat: 'fitness' }))];
+                const sortedTasks = allTasks.sort((a, b) => a.time.localeCompare(b.time)).slice(0, 5);
+                const photos = data.photos[key] || [];
+                
+                weekStats.total += allTasks.length;
+                weekStats.completed += allTasks.filter(t => t.completed).length;
+                weekStats.photos += photos.length;
+
+                html += `<div class="day-card ${isToday ? 'today' : ''}" data-date="${key}">
+                    <div class="day-card-header">
+                        <div class="day-name">${date.toLocaleDateString('en-US', { weekday: 'short' })}</div>
+                        <div class="day-date">${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                    </div>
+                    ${sortedTasks.length ? sortedTasks.map(t => `<div class="day-task ${t.completed ? 'completed' : ''}"><div class="day-task-dot ${t.cat}"></div>${esc(t.text.substring(0, 18))}${t.text.length > 18 ? '...' : ''}</div>`).join('') : '<div class="empty-state"><span>📅</span></div>'}
+                    ${photos.length ? `<div class="day-photos">${photos.slice(0,3).map(p => `<img src="${p}">`).join('')}${photos.length > 3 ? `<span style="font-size:0.7rem;color:var(--text-muted)">+${photos.length-3}</span>` : ''}</div>` : ''}
+                </div>`;
+            }
+            grid.innerHTML = html;
+
+            grid.querySelectorAll('.day-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    currentDate = new Date(this.dataset.date + 'T00:00:00');
+                    document.querySelector('.nav-tab[data-page="daily"]').click();
+                });
+            });
+
+            renderWeekSummary(weekStats);
+        }
+
+        function renderWeekSummary(stats) {
+            const summary = document.getElementById('weekSummary');
+            const rate = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
+            summary.innerHTML = `
+                <h3>📊 Week Summary</h3>
+                <div class="summary-stats">
+                    <div class="stat-item"><div class="stat-number">${stats.total}</div><div class="stat-label">Total Tasks</div></div>
+                    <div class="stat-item"><div class="stat-number">${stats.completed}</div><div class="stat-label">Completed</div></div>
+                    <div class="stat-item"><div class="stat-number">${rate}%</div><div class="stat-label">Completion Rate</div></div>
+                    <div class="stat-item"><div class="stat-number">${stats.photos}</div><div class="stat-label">Photos</div></div>
+                </div>
+            `;
+        }
+
+        function renderMonthView() {
+            document.getElementById('monthDisplay').textContent = currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            const grid = document.getElementById('monthGrid');
+            const today = getDateKey(new Date());
+            const firstDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+            const lastDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
+            const startDay = firstDay.getDay() || 7;
+            
+            let html = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="month-header">${d}</div>`).join('');
+            let monthStats = { total: 0, completed: 0, photos: 0, highlights: 0 };
+            
+            for (let i = 1; i < startDay; i++) { 
+                const date = new Date(firstDay); 
+                date.setDate(date.getDate() - (startDay - i)); 
+                html += `<div class="month-day other-month"><div class="month-day-number">${date.getDate()}</div></div>`; 
+            }
+            
+            for (let d = 1; d <= lastDay.getDate(); d++) {
+                const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), d);
+                const key = getDateKey(date);
+                const isToday = key === today;
+                const dayData = getDayData(date);
+                const dots = [];
+                const allTasks = [...dayData.tasks.work, ...dayData.tasks.education, ...dayData.tasks.other, ...dayData.tasks.fitness];
+                const photos = data.photos[key] || [];
+                
+                monthStats.total += allTasks.length;
+                monthStats.completed += allTasks.filter(t => t.completed).length;
+                monthStats.photos += photos.length;
+                monthStats.highlights += dayData.journal.highlights.filter(h => h.trim()).length;
+                
+                if (dayData.tasks.work.length) dots.push('work');
+                if (dayData.tasks.education.length) dots.push('education');
+                if (dayData.tasks.other.length) dots.push('other');
+                if (dayData.tasks.fitness.length) dots.push('fitness');
+                
+                html += `<div class="month-day ${isToday ? 'today' : ''}" data-date="${key}">
+                    <div class="month-day-number">${d}</div>
+                    <div class="month-day-dots">${dots.map(c => `<div class="month-dot" style="background:var(--accent-${c})"></div>`).join('')}</div>
+                    ${photos.length ? `<img class="month-day-photo" src="${photos[0]}">` : ''}
+                </div>`;
+            }
+            grid.innerHTML = html;
+            
+            grid.querySelectorAll('.month-day:not(.other-month)').forEach(el => {
+                el.addEventListener('click', function() { 
+                    currentDate = new Date(this.dataset.date + 'T00:00:00'); 
+                    document.querySelector('.nav-tab[data-page="daily"]').click(); 
+                });
+            });
+
+            renderMonthSummary(monthStats);
+        }
+
+        function renderMonthSummary(stats) {
+            const summary = document.getElementById('monthSummary');
+            const rate = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
+            summary.innerHTML = `
+                <h3>📊 Month Summary</h3>
+                <div class="summary-stats">
+                    <div class="stat-item"><div class="stat-number">${stats.total}</div><div class="stat-label">Total Tasks</div></div>
+                    <div class="stat-item"><div class="stat-number">${stats.completed}</div><div class="stat-label">Completed</div></div>
+                    <div class="stat-item"><div class="stat-number">${rate}%</div><div class="stat-label">Completion Rate</div></div>
+                    <div class="stat-item"><div class="stat-number">${stats.photos}</div><div class="stat-label">Photos</div></div>
+                </div>
+            `;
+        }
+
+        function renderYearView() {
+            document.getElementById('yearDisplay').textContent = currentYear;
+            document.getElementById('yearTitle').textContent = currentYear + ' Goals';
+            if (!data.yearlyGoals[currentYear]) data.yearlyGoals[currentYear] = {};
+            const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            const currentMonthIdx = new Date().getMonth();
+            const thisYear = new Date().getFullYear();
+            const grid = document.getElementById('yearGrid');
+            grid.innerHTML = months.map((m, i) => {
+                const isCurrent = currentYear === thisYear && i === currentMonthIdx;
+                const value = data.yearlyGoals[currentYear][i] || '';
+                return `<div class="year-month ${isCurrent ? 'current' : ''}"><div class="year-month-name">${m}</div><textarea placeholder="Goals for ${m}..." data-year="${currentYear}" data-month="${i}">${esc(value)}</textarea></div>`;
+            }).join('');
+            grid.querySelectorAll('textarea').forEach(ta => {
+                ta.addEventListener('input', function() { if (!data.yearlyGoals[this.dataset.year]) data.yearlyGoals[this.dataset.year] = {}; data.yearlyGoals[this.dataset.year][this.dataset.month] = this.value; saveData(); });
+            });
+        }
+
+        // ===== REVIEW PAGE =====
+        function renderReview() {
+            const display = document.getElementById('reviewDisplay');
+            const label = document.getElementById('reviewLabel');
+            const table = document.getElementById('reviewTable');
+            const collage = document.getElementById('photoCollage');
+
+            if (reviewMode === 'month') {
+                display.textContent = reviewMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                label.textContent = 'month review';
+                table.style.display = 'block';
+                collage.style.display = 'none';
+                renderMonthReview(table);
+            } else if (reviewMode === 'year') {
+                display.textContent = reviewYear.toString();
+                label.textContent = 'year review';
+                table.style.display = 'block';
+                collage.style.display = 'none';
+                renderYearReview(table);
+            } else {
+                display.textContent = reviewMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                label.textContent = 'photo memories';
+                table.style.display = 'none';
+                collage.style.display = 'block';
+                renderPhotoCollage(collage);
+            }
+        }
+
+        function renderMonthReview(container) {
+            const year = reviewMonth.getFullYear();
+            const month = reviewMonth.getMonth();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            
+            let rows = [];
+            for (let d = 1; d <= daysInMonth; d++) {
+                const date = new Date(year, month, d);
+                const key = getDateKey(date);
+                const journal = data.journal[key];
+                const highlights = journal ? journal.highlights.filter(h => h.trim()) : [];
+                
+                if (highlights.length > 0) {
+                    rows.push({
+                        day: date.toLocaleDateString('en-US', { weekday: 'short' }),
+                        date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                        highlights: highlights
+                    });
+                }
+            }
+
+            if (rows.length === 0) {
+                container.innerHTML = '<div class="review-empty"><span>📝</span>No highlights recorded this month.<br>Start adding daily highlights!</div>';
+                return;
+            }
+
+            container.innerHTML = `<table>
+                <thead><tr><th class="day-col">Day</th><th class="date-col">Date</th><th class="highlights-col">Highlights</th></tr></thead>
+                <tbody>${rows.map(r => `<tr>
+                    <td class="day-col">${r.day}</td>
+                    <td class="date-col">${r.date}</td>
+                    <td class="highlights-col">${r.highlights.length === 1 ? esc(r.highlights[0]) : '<ul>' + r.highlights.map(h => `<li>${esc(h)}</li>`).join('') + '</ul>'}</td>
+                </tr>`).join('')}</tbody>
+            </table>`;
+        }
+
+        function renderYearReview(container) {
+            const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            let rows = [];
+
+            for (let m = 0; m < 12; m++) {
+                const daysInMonth = new Date(reviewYear, m + 1, 0).getDate();
+                let monthHighlights = [];
+
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const date = new Date(reviewYear, m, d);
+                    const key = getDateKey(date);
+                    const journal = data.journal[key];
+                    if (journal) {
+                        const highlights = journal.highlights.filter(h => h.trim());
+                        highlights.forEach(h => {
+                            monthHighlights.push({ day: d, text: h });
+                        });
+                    }
+                }
+
+                if (monthHighlights.length > 0) {
+                    rows.push({ month: months[m], highlights: monthHighlights });
+                }
+            }
+
+            if (rows.length === 0) {
+                container.innerHTML = '<div class="review-empty"><span>📝</span>No highlights recorded this year.<br>Start adding daily highlights!</div>';
+                return;
+            }
+
+            container.innerHTML = `<table>
+                <thead><tr><th class="day-col">Month</th><th class="date-col">Day</th><th class="highlights-col">Highlight</th></tr></thead>
+                <tbody>${rows.map(r => r.highlights.map((h, i) => `<tr>
+                    ${i === 0 ? `<td class="day-col" rowspan="${r.highlights.length}">${r.month}</td>` : ''}
+                    <td class="date-col">${h.day}</td>
+                    <td class="highlights-col">${esc(h.text)}</td>
+                </tr>`).join('')).join('')}</tbody>
+            </table>`;
+        }
+
+        function renderPhotoCollage(container) {
+            const year = reviewMonth.getFullYear();
+            const month = reviewMonth.getMonth();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            
+            let photos = [];
+            for (let d = 1; d <= daysInMonth; d++) {
+                const date = new Date(year, month, d);
+                const key = getDateKey(date);
+                const dayPhotos = data.photos[key] || [];
+                dayPhotos.forEach(photo => {
+                    photos.push({ photo, date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) });
+                });
+            }
+
+            if (photos.length === 0) {
+                container.innerHTML = `<h3>📸 ${reviewMonth.toLocaleDateString('en-US', { month: 'long' })} Memories</h3><div class="collage-empty"><span style="font-size:2rem;opacity:0.5;">📷</span><br>No photos this month.<br>Add photos in the Daily view!</div>`;
+                return;
+            }
+
+            container.innerHTML = `
+                <h3>📸 ${reviewMonth.toLocaleDateString('en-US', { month: 'long' })} Memories</h3>
+                <div class="collage-grid">
+                    ${photos.map(p => `<div class="collage-item"><img src="${p.photo}"><div class="collage-date">${p.date}</div></div>`).join('')}
+                </div>
+            `;
+        }
+
+        // ===== ABSTRACT GOALS =====
+        function renderAbstractGoals() {
+            const list = document.getElementById('abstractGoalsList');
+            const icons = ['🌟', '💫', '🎯', '🚀', '💎', '🔮', '🌈', '⚡', '🎨', '🌸'];
+            
+            if (!data.abstractGoals.length) {
+                list.innerHTML = '';
+                return;
+            }
+
+            list.innerHTML = data.abstractGoals.map((goal, i) => `
+                <div class="abstract-item" data-index="${i}">
+                    <span class="goal-icon">${icons[i % icons.length]}</span>
+                    <textarea placeholder="An abstract goal...">${esc(goal)}</textarea>
+                    <button class="delete-abstract" data-index="${i}">✕</button>
+                </div>
+            `).join('');
+
+            list.querySelectorAll('textarea').forEach((ta, i) => {
+                ta.addEventListener('input', debounce(() => {
+                    data.abstractGoals[i] = ta.value;
+                    saveData();
+                }, 500));
+            });
+
+            list.querySelectorAll('.delete-abstract').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    data.abstractGoals.splice(parseInt(this.dataset.index), 1);
+                    saveData();
+                    renderAbstractGoals();
+                });
+            });
+        }
+
+        function loadGoals() {
+            ['career-1','career-2','learning-1','learning-2','health-1','health-2','rel-1','rel-2','finance-1','finance-2','personal-1','personal-2'].forEach(id => {
+                const el = document.getElementById('goal-' + id);
+                if (el) el.value = data.goals[id] || '';
+            });
+        }
+
+        function renderBuyLists() {
+            ['essentials', 'clothing', 'tech', 'home', 'books', 'wishlist'].forEach(cat => {
+                const list = document.getElementById('buy' + cap(cat) + 'List');
+                const items = data.buyList[cat] || [];
+                if (!items.length) { list.innerHTML = '<div class="empty-state"><span>🛒</span></div>'; return; }
+                list.innerHTML = items.map(item => `<div class="buy-item ${item.purchased ? 'purchased' : ''}" data-cat="${cat}" data-id="${item.id}"><div class="buy-checkbox"></div><span class="buy-text">${esc(item.text)}</span>${item.price ? `<span class="buy-price">₹${esc(item.price)}</span>` : ''}<button class="task-delete" data-buycat="${cat}" data-id="${item.id}">✕</button></div>`).join('');
+            });
+        }
+
+        function setupEventListeners() {
+            document.getElementById('prevDay').addEventListener('click', () => { currentDate.setDate(currentDate.getDate() - 1); updateDailyView(); });
+            document.getElementById('nextDay').addEventListener('click', () => { currentDate.setDate(currentDate.getDate() + 1); updateDailyView(); });
+            document.getElementById('prevWeek').addEventListener('click', () => { currentWeekStart.setDate(currentWeekStart.getDate() - 7); renderWeekView(); });
+            document.getElementById('nextWeek').addEventListener('click', () => { currentWeekStart.setDate(currentWeekStart.getDate() + 7); renderWeekView(); });
+            document.getElementById('prevMonth').addEventListener('click', () => { currentMonth.setMonth(currentMonth.getMonth() - 1); renderMonthView(); });
+            document.getElementById('nextMonth').addEventListener('click', () => { currentMonth.setMonth(currentMonth.getMonth() + 1); renderMonthView(); });
+            document.getElementById('prevYear').addEventListener('click', () => { currentYear--; renderYearView(); });
+            document.getElementById('nextYear').addEventListener('click', () => { currentYear++; renderYearView(); });
+
+            document.getElementById('prevReview').addEventListener('click', () => {
+                if (reviewMode === 'month' || reviewMode === 'photos') { reviewMonth.setMonth(reviewMonth.getMonth() - 1); }
+                else { reviewYear--; }
+                renderReview();
+            });
+            document.getElementById('nextReview').addEventListener('click', () => {
+                if (reviewMode === 'month' || reviewMode === 'photos') { reviewMonth.setMonth(reviewMonth.getMonth() + 1); }
+                else { reviewYear++; }
+                renderReview();
+            });
+
+            document.querySelectorAll('.review-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    document.querySelectorAll('.review-tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    reviewMode = this.dataset.view;
+                    renderReview();
+                });
+            });
+
+            document.getElementById('addAbstractBtn').addEventListener('click', () => {
+                data.abstractGoals.push('');
+                saveData();
+                renderAbstractGoals();
+                const list = document.getElementById('abstractGoalsList');
+                const lastTextarea = list.querySelector('.abstract-item:last-child textarea');
+                if (lastTextarea) lastTextarea.focus();
+            });
+
+            document.querySelectorAll('.add-btn[data-category]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const cat = this.dataset.category;
+                    const text = document.getElementById(cat + 'Task').value.trim();
+                    if (!text) return;
+                    const dayData = getDayData(currentDate);
+                    dayData.tasks[cat].push({ id: Date.now(), time: document.getElementById(cat + 'Time').value, text, completed: false });
+                    document.getElementById(cat + 'Task').value = '';
+                    saveData();
+                    renderDailyTasks();
+                });
+            });
+
+            ['work', 'education', 'other', 'fitness'].forEach(cat => {
+                document.getElementById(cat + 'Task').addEventListener('keypress', e => { if (e.key === 'Enter') document.querySelector(`.add-btn[data-category="${cat}"]`).click(); });
+            });
+
+            document.addEventListener('click', function(e) {
+                if (e.target.classList.contains('task-delete') && e.target.dataset.cat) {
+                    e.stopPropagation();
+                    const dayData = getDayData(currentDate);
+                    dayData.tasks[e.target.dataset.cat] = dayData.tasks[e.target.dataset.cat].filter(t => t.id !== parseInt(e.target.dataset.id));
+                    saveData();
+                    renderDailyTasks();
+                    return;
+                }
+                const taskItem = e.target.closest('.task-item');
+                if (taskItem && taskItem.dataset.cat) {
+                    const dayData = getDayData(currentDate);
+                    const task = dayData.tasks[taskItem.dataset.cat].find(t => t.id === parseInt(taskItem.dataset.id));
+                    if (task) { task.completed = !task.completed; saveData(); renderDailyTasks(); }
+                }
+            });
+
+            ['highlight1','highlight2','highlight3','learning1','learning2','grateful1','grateful2','grateful3'].forEach(id => {
+                document.getElementById(id).addEventListener('input', debounce(saveDailyJournal, 500));
+            });
+
+            ['career-1','career-2','learning-1','learning-2','health-1','health-2','rel-1','rel-2','finance-1','finance-2','personal-1','personal-2'].forEach(id => {
+                const el = document.getElementById('goal-' + id);
+                if (el) el.addEventListener('input', debounce(() => { data.goals[id] = el.value; saveData(); }, 500));
+            });
+
+            document.querySelectorAll('.add-btn[data-buy]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const cat = this.dataset.buy;
+                    const text = document.getElementById('buy' + cap(cat) + 'Text').value.trim();
+                    if (!text) return;
+                    if (!data.buyList[cat]) data.buyList[cat] = [];
+                    data.buyList[cat].push({ id: Date.now(), text, price: document.getElementById('buy' + cap(cat) + 'Price').value.trim(), purchased: false });
+                    document.getElementById('buy' + cap(cat) + 'Text').value = '';
+                    document.getElementById('buy' + cap(cat) + 'Price').value = '';
+                    saveData();
+                    renderBuyLists();
+                });
+            });
+
+            ['essentials', 'clothing', 'tech', 'home', 'books', 'wishlist'].forEach(cat => {
+                document.getElementById('buy' + cap(cat) + 'Text').addEventListener('keypress', e => { if (e.key === 'Enter') document.querySelector(`.add-btn[data-buy="${cat}"]`).click(); });
+            });
+
+            document.addEventListener('click', function(e) {
+                if (e.target.classList.contains('task-delete') && e.target.dataset.buycat) {
+                    e.stopPropagation();
+                    data.buyList[e.target.dataset.buycat] = data.buyList[e.target.dataset.buycat].filter(i => i.id !== parseInt(e.target.dataset.id));
+                    saveData();
+                    renderBuyLists();
+                    return;
+                }
+                const buyItem = e.target.closest('.buy-item');
+                if (buyItem && buyItem.dataset.cat) {
+                    const item = data.buyList[buyItem.dataset.cat].find(i => i.id === parseInt(buyItem.dataset.id));
+                    if (item) { item.purchased = !item.purchased; saveData(); renderBuyLists(); }
+                }
+            });
+        }
+
+        function formatTime(t) { if (!t) return ''; const [h, m] = t.split(':'); const hr = parseInt(h); return `${hr % 12 || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`; }
+        function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+        function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+        function debounce(fn, wait) { let t; return function(...args) { clearTimeout(t); t = setTimeout(() => fn(...args), wait); }; }
+
+        // ===== SERVICE WORKER =====
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/service-worker.js')
+                    .then(reg => console.log('Service Worker registered:', reg.scope))
+                    .catch(err => console.log('Service Worker registration failed:', err));
+            });
+        }
+
+        // ===== START APP =====
+        document.addEventListener('DOMContentLoaded', () => {
+            setupAuthUI();
+            setupUserMenu();
+            initApp();
+        });
+    </script>
+</body>
+</html>
